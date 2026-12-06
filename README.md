@@ -4,6 +4,8 @@
 
 A local-first tool that turns your notes into explanation-based practice. You explain in your own words, an LLM grades against a rubric you can read and edit, and FSRS schedules the next review.
 
+![LearnCard 全流程：列表 / 答题 / 反馈 / 结果](docs/img/flow.png)
+
 ---
 
 ## 它和别的工具有什么不同
