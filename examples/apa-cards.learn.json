@@ -1,0 +1,49 @@
+{
+  "id": "apa-cards",
+  "title": "APA 三步法 · 三张命题卡",
+  "sub": "3 张卡 · 用自己的话说",
+  "source": {
+    "from": "learning-compound-system 命题卡",
+    "files": [
+      "apa-cards.md"
+    ]
+  },
+  "questions": [
+    {
+      "q": "为什么「角色未定」会被作者当成机会，而不是风险？",
+      "hint": "从机制和边界两个角度想。",
+      "ref": "AI remains a general-use technology without a clearly defined societal role, similar to earlier technologies such as search engines before they crystallized around a dominant function.",
+      "scope": "world",
+      "points": [
+        "角色未定 → 有塑造空间 → 固化后再介入代价更高",
+        "窗口是否存在取决于谁在定义角色；若由产业资本主导，课堂介入的边际影响很小",
+        "技术的社会角色由多方博弈决定，不单由资本决定",
+        "如果 AI 的功能与监管已被市场锁定，这套窗口论证会整体失效"
+      ]
+    },
+    {
+      "q": "为什么「向 AI 提问它自己怎么出错」能训练判断力？",
+      "hint": "从机制和边界两个角度想。",
+      "ref": "These conversations are intentionally scaffolded with prompts that mirror academic inquiry and critical reflection.",
+      "scope": "world",
+      "points": [
+        "追问 AI「你如何制造出这个问题」能把抽象知识落到具体互动",
+        "审问把 AI 输出变成可检验对象，生产则把判断外包给输出",
+        "使用者已具备基本领域知识，能判断回答质量",
+        "新手无法识别 AI 的错误时，审问只会把错误固化"
+      ]
+    },
+    {
+      "q": "为什么「人编辑」是不可省略的一环？",
+      "hint": "从机制和边界两个角度想。",
+      "ref": "The creative output is generated through AI tools—after all, psychology courses are not art courses—but shaped, edited, and contextualized by human judgment.",
+      "scope": "world",
+      "points": [
+        "AI 可以生成初稿，但取舍和赋语境必须由人完成",
+        "编辑是唯一让人对输出负责的环节；没有编辑，作品与人无关",
+        "课程目标是培养判断力，而不是产出作品",
+        "如果目标只是熟悉工具操作，全交给 AI 也无妨"
+      ]
+    }
+  ]
+}

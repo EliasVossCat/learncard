@@ -1,0 +1,16 @@
+# 含 API key 的单文件构建产物（用 skill/scripts/build_note.py --key 生成）
+*-embed.html
+note-*.html
+apa-*.html
+
+# 用户学习数据
+.learn/
+*.state.json
+
+# 系统
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+node_modules/
+.venv/

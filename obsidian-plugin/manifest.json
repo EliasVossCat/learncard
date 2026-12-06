@@ -1,0 +1,9 @@
+{
+  "id": "learncard",
+  "name": "LearnCard",
+  "version": "0.2.1",
+  "minAppVersion": "1.0.0",
+  "description": "把笔记变成「用自己的话解释」的练习：生成卡组、答题、判分、复习排期。和 LearnCard 网页版共用 .learn.json 格式。",
+  "author": "LearnCard",
+  "isDesktopOnly": false
+}

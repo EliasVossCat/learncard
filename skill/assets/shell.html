@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交互练习</title>
+<!--
+  Interactive Page · shell template
+  由 build.py 注入数据后即为完整单文件页面。
+  不要手工改 DATA 段；改 sources/<name>.json 后重新 build。
+  视觉换肤只需改 :root 里的 6 个颜色变量。
+-->
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+[hidden]{display:none !important}
+:root{
+  --paper:#fcfbf7;
+  --card:#fffefa;
+  --ink:#1a1c20;
+  --ink-2:#585d68;
+  --ink-3:#96999f;
+  --rule:#ddd8ca;
+  --accent:#2b46c4;
+  --red:#c93f31;
+  --green:#2b7a4f;
+  --marker:#f4e265;
+  --shade:rgba(26,28,32,.17);
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,"Songti SC",serif;
+  --sans:"Avenir Next","Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"Cascadia Mono","SF Mono",Consolas,"Liberation Mono",monospace;
+}
+body{
+  background-color:var(--paper);
+  background-image:repeating-linear-gradient(to bottom,transparent 0 26px,rgba(26,28,32,.03) 26px 27px);
+  color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;min-height:100dvh;
+}
+.shell{position:relative;z-index:1;max-width:800px;margin:0 auto;padding:26px 26px 24px;min-height:100dvh;display:flex;flex-direction:column}
+
+/* ---------- HUD ---------- */
+.hud{display:flex;align-items:baseline;justify-content:space-between;gap:18px;padding:2px 0 0}
+.hud-l{display:flex;align-items:baseline;gap:13px;min-width:0}
+.hud h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+.grp{font-size:12px;color:var(--ink-3);letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail{display:flex;gap:3px;margin-top:13px}
+.tick-box{flex:1 1 0;height:6px;background:var(--rule);transition:background .22s ease}
+.tick-box.now{background:rgba(43,70,196,.42)}
+.tick-box.ok{background:var(--green)}
+.tick-box.no{background:var(--red)}
+.score{font-family:var(--mono);font-size:12px;color:var(--rule);letter-spacing:.04em;white-space:nowrap;padding-top:1px}
+.score b{color:var(--ink);font-weight:700;font-size:13px}
+.score .dim{margin:0 4px}
+
+/* ---------- stage ---------- */
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;padding:26px 0 16px}
+.card{
+  position:relative;background:var(--card);border:1px solid var(--ink);border-radius:2px;
+  box-shadow:7px 7px 0 var(--shade);padding:16px 30px 22px;min-height:218px;
+  display:flex;flex-direction:column;transition:transform .18s ease,box-shadow .18s ease;
+}
+.card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:var(--ink);transition:background .2s ease}
+.card.ok::before{background:var(--green)}
+.card.no::before{background:var(--red)}
+.card.ok{transform:translateY(-2px);box-shadow:7px 9px 0 var(--shade)}
+.card.no{transform:translateY(1px);box-shadow:7px 6px 0 var(--shade)}
+.card-head{display:flex;align-items:center;justify-content:space-between}
+.qno{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--ink-3)}
+.speak{
+  appearance:none;border:1px solid var(--rule);background:transparent;color:var(--ink-2);
+  width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1;
+  display:grid;place-items:center;transition:border-color .15s,color .15s,background .15s;
+}
+.speak:hover:not(:disabled){border-color:var(--ink);color:var(--ink);background:rgba(26,28,32,.03)}
+.speak:disabled{opacity:.28;cursor:default}
+
+.card-body{flex:1;display:flex;flex-direction:column;justify-content:center;padding:12px 0 6px}
+.word{
+  font-family:var(--serif);font-weight:400;
+  font-size:clamp(44px,8.2vw,70px);line-height:1.02;letter-spacing:-.018em;
+  margin:0;overflow-wrap:anywhere;
+}
+.card.md .word{font-family:var(--sans);font-weight:600;font-size:clamp(26px,4.8vw,40px);line-height:1.32;letter-spacing:0}
+.card.sm .word{font-family:var(--sans);font-weight:600;font-size:clamp(19px,2.6vw,26px);line-height:1.42;letter-spacing:.01em}
+.sub{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--ink-3);min-height:20px}
+.phon{font-family:var(--mono);letter-spacing:.02em}
+.tag{font-style:italic}
+.ask2{font-size:12.5px;color:var(--ink-2);letter-spacing:.03em}
+
+.reveal{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.2,.7,.3,1)}
+.reveal.on{grid-template-rows:1fr}
+.reveal > .inner{overflow:hidden}
+.rev-pad{padding-top:18px;border-top:1px dashed var(--rule);margin-top:16px}
+.rev-word{font-family:var(--serif);font-size:26px;margin:0 0 2px;letter-spacing:-.01em}
+.rev-word .p{font-family:var(--mono);font-size:13px;color:var(--ink-3);margin-left:10px;letter-spacing:.02em}
+.rev-note{font-size:18px;margin:0 0 8px;line-height:1.5}
+.ex{margin:0 0 3px;font-family:var(--serif);font-size:16.5px;color:var(--ink);line-height:1.55}
+.excn{margin:0;font-size:13.5px;color:var(--ink-2);line-height:1.6}
+.hl{background-image:linear-gradient(transparent 56%,rgba(244,226,101,.72) 56%,rgba(244,226,101,.72) 94%,transparent 94%)}
+
+/* ---------- options ---------- */
+.ask{margin-top:22px}
+.prompt{margin:0 0 6px;font-size:12.5px;color:var(--ink-3);letter-spacing:.07em}
+.options{display:flex;flex-direction:column}
+.opt{
+  display:flex;align-items:center;gap:14px;
+  padding:12px 8px;border:0;border-bottom:1px solid var(--rule);
+  cursor:pointer;text-align:left;background:none;font:inherit;color:inherit;width:100%;
+  transition:background .14s ease,padding-left .14s ease;
+  animation:rise .26s ease both;
+}
+.opt:first-child{border-top:1px solid var(--rule)}
+.opt:hover:not(.locked){background:rgba(26,28,32,.035);padding-left:14px}
+.opt:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.opt.locked{cursor:default}
+.tick{
+  flex:0 0 28px;height:28px;border:1.5px solid var(--ink-3);border-radius:50%;
+  display:grid;place-items:center;font-family:var(--mono);font-size:11.5px;color:var(--ink-2);
+  transition:border-color .15s,background-color .12s,color .12s,transform .12s;
+}
+.opt:hover:not(.locked) .tick{border-color:var(--ink);color:var(--ink)}
+.label{position:relative;display:block;flex:0 1 auto;max-width:100%;font-size:18px;line-height:1.45;transition:color .15s}
+.opt.flip .label{font-family:var(--serif);font-size:21px;letter-spacing:-.005em}
+.opt:disabled .label{color:var(--ink-2)}
+.opt.right .tick{
+  background-color:#24262c;
+  background-image:
+    radial-gradient(circle at 31% 36%,rgba(255,255,255,.26) 0 1.1px,transparent 1.4px),
+    radial-gradient(circle at 66% 62%,rgba(255,255,255,.2) 0 .9px,transparent 1.2px),
+    radial-gradient(circle at 52% 78%,rgba(0,0,0,.35) 0 1.6px,transparent 1.9px);
+  border-color:#24262c;color:transparent;
+  border-radius:48% 52% 51% 49% / 52% 47% 53% 48%;transform:scale(.97);
+}
+.opt.right .label{
+  font-weight:600;color:var(--ink);
+  background-image:linear-gradient(transparent 60%,rgba(244,226,101,.62) 60%,rgba(244,226,101,.62) 93%,transparent 93%);
+}
+.opt.wrong .tick{background-color:#24262c;border-color:#24262c;color:transparent;border-radius:49% 51% 48% 52% / 51% 49% 52% 48%}
+.opt.wrong .label{color:var(--ink-2)}
+.opt.wrong .label::after{
+  content:"";position:absolute;left:-2px;top:57%;height:1.5px;width:0;background:var(--red);
+  transform:rotate(-1.4deg);transform-origin:left center;transition:width .2s ease-out;
+}
+.opt.wrong.inked .label::after{width:calc(100% + 6px)}
+.mark{margin-left:auto;padding-left:16px;font-size:15px;font-weight:700;opacity:0;transform:scale(.7);transition:opacity .16s,transform .18s}
+.opt.right .mark{opacity:1;transform:scale(1);color:var(--green)}
+.opt.wrong .mark{opacity:1;transform:scale(1);color:var(--red)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- footer ---------- */
+.foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:16px;border-top:1px solid var(--rule)}
+.hint{font-size:12px;color:var(--ink-3);letter-spacing:.03em}
+.hint kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--rule);border-bottom-width:2px;border-radius:3px;padding:1px 5px;color:var(--ink-2);background:var(--card)}
+.foot-r{display:flex;align-items:center;gap:10px}
+.btn{appearance:none;cursor:pointer;font:inherit;font-size:14px;border-radius:2px;padding:9px 20px;transition:background .15s,color .15s,border-color .15s,transform .1s}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn-solid{background:var(--ink);color:var(--paper);border:1px solid var(--ink)}
+.btn-solid:hover{background:#000}
+.btn-ghost{background:transparent;color:var(--ink-3);border:1px solid transparent;padding:8px 12px}
+.btn-ghost:hover{border-color:var(--rule);color:var(--ink-2)}
+
+/* ---------- result ---------- */
+.result{flex:1;display:flex;flex-direction:column;justify-content:center;padding:34px 0 40px;animation:rise .3s ease both}
+.res-top{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+.res-num{font-family:var(--serif);font-size:clamp(64px,12vw,96px);line-height:.86;letter-spacing:-.03em}
+.res-num small{font-size:.26em;letter-spacing:0;vertical-align:.72em;color:var(--ink-3);margin-left:.05em}
+.res-cap{font-size:14px;color:var(--ink-2);padding-bottom:6px}
+.res-cap b{color:var(--ink)}
+.res-list{margin:22px 0 0;padding:0;list-style:none}
+.res-list li{display:flex;align-items:baseline;gap:14px;padding:11px 0;border-bottom:1px solid var(--rule);animation:rise .3s ease both;cursor:pointer}
+.res-list .w{font-family:var(--serif);font-size:19px;min-width:150px}
+.res-list .m{font-size:14px;color:var(--ink-2)}
+.res-list .p{font-family:var(--mono);font-size:12px;color:var(--ink-3);margin-left:auto;white-space:nowrap}
+.res-actions{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap}
+.empty{padding:26px 0;color:var(--ink-2);font-size:15px;cursor:default}
+
+@media (max-width:640px){
+  .shell{padding:18px 16px 24px}
+  .hud{gap:10px}
+  .rail{gap:3px}
+  .card{padding:16px 18px 20px;min-height:210px;box-shadow:5px 5px 0 var(--shade)}
+  .card.ok{box-shadow:5px 7px 0 var(--shade)}
+  .card.no{box-shadow:5px 5px 0 var(--shade)}
+  .stage{padding:20px 0 12px}
+  .opt{padding:12px 4px;gap:12px}
+  .opt:hover:not(.locked){padding-left:4px;background:transparent}
+  .label{font-size:16.5px}
+  .opt.flip .label{font-size:18.5px}
+  .res-list .w{min-width:0}
+  .res-list .p{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="hud">
+    <div class="hud-l">
+      <h1 id="title">交互练习</h1>
+      <span class="grp" id="grp"></span>
+    </div>
+    <div class="score"><b id="s-right">0</b><span class="dim">/</span><span id="s-seen">0</span></div>
+  </header>
+  <div class="rail" id="ticks" aria-hidden="true"></div>
+
+  <main class="stage" id="stage">
+    <article class="card" id="card">
+      <div class="card-head">
+        <span class="qno" id="qno">Q01</span>
+        <button class="speak" id="speak" type="button" title="朗读" aria-label="朗读">▶</button>
+      </div>
+      <div class="card-body">
+        <h2 class="word" id="word"></h2>
+        <div class="sub">
+          <span class="phon" id="phon"></span>
+          <span class="tag" id="tag"></span>
+          <span class="ask2" id="ask2" hidden></span>
+        </div>
+      </div>
+      <div class="reveal" id="reveal">
+        <div class="inner">
+          <div class="rev-pad">
+            <p class="rev-word" id="rev-word" hidden></p>
+            <p class="rev-note" id="rev-note" hidden></p>
+            <p class="ex" id="ex" hidden></p>
+            <p class="excn" id="excn" hidden></p>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <section class="ask">
+      <p class="prompt" id="prompt"></p>
+      <div class="options" id="options"></div>
+    </section>
+  </main>
+
+  <section class="result" id="result" hidden>
+    <div class="res-top">
+      <div class="res-num" id="res-num">0<small>%</small></div>
+      <div class="res-cap" id="res-cap"></div>
+    </div>
+    <ul class="res-list" id="res-list"></ul>
+    <div class="res-actions">
+      <button class="btn btn-solid" id="btn-again" type="button">再来一轮</button>
+      <button class="btn btn-ghost" id="btn-next-group" type="button">换一组</button>
+    </div>
+  </section>
+
+  <footer class="foot" id="foot">
+    <span class="hint" id="hint"></span>
+    <div class="foot-r">
+      <button class="btn btn-ghost" id="skip" type="button">跳过</button>
+      <button class="btn btn-solid" id="next" type="button" hidden>继续 ↵</button>
+    </div>
+  </footer>
+
+</div>
+
+<script id="quiz-data" type="application/json"><!--__DATA__--></script>
+<script>
+(function(){
+"use strict";
+var D = JSON.parse(document.getElementById("quiz-data").textContent);
+
+/* ---------- defaults ---------- */
+var C = D.copy || {};
+var UNIT = D.unit || "题";
+var PROMPT_F = C.promptForward || "选出正确答案";
+var PROMPT_R = C.promptReverse || PROMPT_F;
+var ASK_F = C.askForward || "";
+var ASK_R = C.askReverse || "";
+var SPLIT = typeof D.split === "number" ? D.split : 0.6;   // 前 N 比例看正面选背面
+var ROUND = D.round || 10;
+var GROUPS = D.groups || [];
+var ALL = [];
+GROUPS.forEach(function(g){ (g.items || []).forEach(function(it){ ALL.push(it); }); });
+
+/* ---------- storage ---------- */
+var KEY = "iq." + (D.id || "default");
+var store = {
+  load: function(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } },
+  save: function(o){ try { localStorage.setItem(KEY, JSON.stringify(o)); } catch(e){} },
+  clear: function(){ try { localStorage.removeItem(KEY); } catch(e){} }
+};
+
+/* ---------- utils ---------- */
+function $(s){ return document.querySelector(s); }
+function shuffle(a){ var r=a.slice(); for(var i=r.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=r[i]; r[i]=r[j]; r[j]=t; } return r; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]; }); }
+var LETTER = ["A","B","C","D","E","F"];
+
+/* ---------- state ---------- */
+var S = { gi:0, queue:[], i:0, picked:-1, answered:false, right:0, seen:0, retry:[], missed:[], records:[], finished:false };
+
+/* ---------- queue ---------- */
+function roundSize(g){ return Math.min(ROUND, (g.items || []).length); }
+function buildQueue(gi){
+  var items = shuffle(GROUPS[gi].items.slice()).slice(0, roundSize(GROUPS[gi]));
+  var nF = Math.min(items.length, Math.max(1, Math.round(items.length * SPLIT)));
+  return items.map(function(it, idx){ return { item: it, mode: idx < nF ? "F" : "R", retry: false }; });
+}
+function field(it, mode, side){
+  // front 侧取 item.front，back 侧取 item.back
+  return mode === "F" ? (side === "front" ? it.front : it.back) : (side === "front" ? it.back : it.front);
+}
+function makeOptions(q){
+  var it = q.item;
+  var correct = q.mode === "F" ? it.back : it.front;
+  var pool = (it.distractors || []).slice();
+  if (q.mode === "R"){
+    // 反向题选项是别条目的正面
+    var alt = ALL.filter(function(x){ return x !== it && x.front !== it.front; });
+    pool = pool.concat(shuffle(alt).map(function(x){ return x.front; }));
+  } else {
+    var alt2 = ALL.filter(function(x){ return x !== it && x.back !== it.back; });
+    pool = pool.concat(shuffle(alt2).map(function(x){ return x.back; }));
+  }
+  var seen = {}; seen[correct] = 1;
+  var opts = [];
+  for (var k = 0; k < pool.length && opts.length < 3; k++){
+    var t = pool[k];
+    if (!t || seen[t]) continue;
+    seen[t] = 1; opts.push(t);
+  }
+  var list = opts.map(function(t){ return { t: t, ok: false }; });
+  list.push({ t: correct, ok: true });
+  return shuffle(list);
+}
+
+/* ---------- dom ---------- */
+var el = {
+  title:$("#title"), grp:$("#grp"), ticks:$("#ticks"), sRight:$("#s-right"), sSeen:$("#s-seen"),
+  card:$("#card"), qno:$("#qno"), speak:$("#speak"),
+  word:$("#word"), phon:$("#phon"), tag:$("#tag"), ask2:$("#ask2"),
+  reveal:$("#reveal"), revWord:$("#rev-word"), revNote:$("#rev-note"), ex:$("#ex"), excn:$("#excn"),
+  prompt:$("#prompt"), options:$("#options"),
+  hint:$("#hint"), skip:$("#skip"), next:$("#next"),
+  stage:$("#stage"), foot:$("#foot"), result:$("#result"),
+  resNum:$("#res-num"), resCap:$("#res-cap"), resList:$("#res-list"),
+  btnAgain:$("#btn-again"), btnNextGroup:$("#btn-next-group")
+};
+var currentOpts = [];
+
+function renderTicks(){
+  el.ticks.innerHTML = "";
+  var total = Math.max(roundSize(GROUPS[S.gi]), S.queue.length);
+  for (var k = 0; k < total; k++){
+    var d = document.createElement("div");
+    d.className = "tick-box";
+    var rec = S.records[k];
+    if (rec !== undefined) d.classList.add(rec ? "ok" : "no");
+    if (k === S.i) d.classList.add("now");
+    el.ticks.appendChild(d);
+  }
+}
+
+function sizeClass(text){
+  var n = String(text || "").length;
+  if (n <= 18) return "";
+  if (n <= 34) return "md";
+  return "sm";
+}
+
+function renderQuestion(){
+  var q = S.queue[S.i];
+  if (!q) return;
+  var it = q.item;
+  var isF = q.mode === "F";
+  var head = isF ? it.front : it.back;
+  var sub = isF ? (it.frontSub || "") : "";
+  var tag = isF ? (it.frontTag || "") : "";
+
+  el.card.classList.remove("ok","no");
+  el.card.className = "card " + sizeClass(head);
+  el.reveal.classList.remove("on");
+  el.revWord.hidden = true; el.revWord.textContent = "";
+  el.revNote.hidden = true; el.revNote.textContent = "";
+  el.ex.hidden = true; el.ex.textContent = "";
+  el.excn.hidden = true; el.excn.textContent = "";
+
+  el.qno.textContent = "Q" + String(S.i + 1).padStart(2, "0");
+  el.word.textContent = head;
+  el.phon.textContent = sub; el.phon.hidden = !sub;
+  el.tag.textContent = tag; el.tag.hidden = !tag;
+  var ask = isF ? ASK_F : ASK_R;
+  el.ask2.hidden = !ask; el.ask2.textContent = ask;
+  el.prompt.textContent = isF ? PROMPT_F : PROMPT_R;
+  el.prompt.hidden = false;
+
+  currentOpts = makeOptions(q);
+  el.options.innerHTML = "";
+  var frag = document.createDocumentFragment();
+  currentOpts.forEach(function(o, idx){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "opt" + (isF ? "" : " flip");
+    b.style.animationDelay = (idx * 28) + "ms";
+    b.innerHTML = '<span class="tick">' + LETTER[idx] + '</span><span class="label"></span><span class="mark"></span>';
+    b.querySelector(".label").textContent = o.t;
+    b.addEventListener("click", function(){ pick(idx); });
+    frag.appendChild(b);
+  });
+  el.options.appendChild(frag);
+
+  el.next.hidden = true;
+  el.skip.hidden = false;
+  el.hint.innerHTML = '按 <kbd>1</kbd>–<kbd>4</kbd> 选择答案';
+  el.speak.disabled = !(window.speechSynthesis) || !it.speak;
+
+  S.picked = -1; S.answered = false;
+  renderTicks(); saveState();
+  el.stage.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+}
+
+function pick(idx){
+  if (S.answered) return;
+  S.answered = true; S.picked = idx;
+  var q = S.queue[S.i], it = q.item;
+  var right = currentOpts[idx].ok;
+  var btns = el.options.querySelectorAll(".opt");
+
+  btns.forEach(function(b){ b.classList.add("locked"); b.disabled = true; });
+  btns[idx].classList.add(right ? "right" : "wrong");
+  btns[idx].querySelector(".mark").textContent = right ? "✓" : "✕";
+  if (!right){
+    (function(b){ requestAnimationFrame(function(){ b.classList.add("inked"); }); })(btns[idx]);
+    for (var k = 0; k < currentOpts.length; k++){
+      if (currentOpts[k].ok){
+        btns[k].classList.add("right");
+        btns[k].querySelector(".mark").textContent = "✓";
+        break;
+      }
+    }
+  }
+  el.card.classList.add(right ? "ok" : "no");
+
+  if (!q.retry){
+    S.seen += 1;
+    S.records[S.seen - 1] = !!right;
+    if (right) S.right += 1;
+    else { S.missed.push(it); S.retry.push(it); }
+  }
+
+  // 揭示
+  if (q.mode === "F"){
+    if (it.example){ el.ex.hidden = false; el.ex.textContent = it.example; }
+    if (it.exampleNote){ el.excn.hidden = false; el.excn.textContent = it.exampleNote; }
+    if (it.backNote){ el.revNote.hidden = false; el.revNote.textContent = it.backNote; }
+  } else {
+    el.revWord.hidden = false;
+    el.revWord.innerHTML = esc(it.front) + (it.frontSub ? '<span class="p">' + esc(it.frontSub) + '</span>' : '');
+    if (it.frontTag){ el.revNote.hidden = false; el.revNote.textContent = it.frontTag; }
+    if (it.example){ el.ex.hidden = false; el.ex.textContent = it.example; }
+    if (it.exampleNote){ el.excn.hidden = false; el.excn.textContent = it.exampleNote; }
+  }
+  el.reveal.classList.add("on");
+
+  el.skip.hidden = true;
+  el.next.hidden = false;
+  el.hint.innerHTML = "按 <kbd>Enter</kbd> 继续";
+  el.sRight.textContent = S.right;
+  el.sSeen.textContent = roundSize(GROUPS[S.gi]);
+  renderTicks(); saveState();
+}
+
+function next(){
+  if (!S.answered) return;
+  S.i += 1;
+  if (S.i >= S.queue.length){
+    if (S.retry.length){
+      var again = S.retry.slice();
+      S.retry = [];
+      again.forEach(function(it){ S.queue.push({ item: it, mode: "F", retry: true }); });
+      renderQuestion();
+      return;
+    }
+    finish(); return;
+  }
+  renderQuestion();
+}
+
+function skip(){
+  if (S.answered) return;
+  var q = S.queue[S.i];
+  if (!q.retry) S.retry.push(q.item);
+  S.i += 1;
+  if (S.i >= S.queue.length){ finish(); return; }
+  renderQuestion();
+}
+
+/* ---------- result ---------- */
+function finish(){
+  S.finished = true;
+  el.stage.hidden = true; el.foot.hidden = true; el.result.hidden = false;
+  renderTicks();
+  var pct = S.seen ? Math.round(S.right / S.seen * 100) : 0;
+  el.resNum.innerHTML = pct + '<small>%</small>';
+  el.resCap.innerHTML = "共 " + S.seen + " " + UNIT + "，答对 <b>" + S.right + "</b> " + UNIT +
+    (S.missed.length ? "，有 <b>" + S.missed.length + "</b> " + UNIT + "需要再看一遍。" : "，全部正确。");
+  el.resList.innerHTML = "";
+  var uniq = [];
+  S.missed.forEach(function(it){ if (uniq.indexOf(it) < 0) uniq.push(it); });
+  if (!uniq.length){
+    var li0 = document.createElement("li");
+    li0.className = "empty";
+    li0.textContent = "这一组没有错题。可以换一组，或重来巩固。";
+    el.resList.appendChild(li0);
+  } else {
+    uniq.forEach(function(it, i){
+      var li = document.createElement("li");
+      li.style.animationDelay = (i * 40) + "ms";
+      li.innerHTML = '<span class="w"></span><span class="m"></span><span class="p"></span>';
+      li.querySelector(".w").textContent = it.front;
+      li.querySelector(".m").textContent = it.back;
+      li.querySelector(".p").textContent = (it.frontTag || "") + "  " + (it.frontSub || "");
+      if (it.speak) li.addEventListener("click", function(){ speak(it.speak); });
+      el.resList.appendChild(li);
+    });
+  }
+  saveState();
+}
+
+/* ---------- speech ---------- */
+function speak(text){
+  if (!window.speechSynthesis) return;
+  try {
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = D.speakLang || "en-US"; u.rate = 0.85;
+    window.speechSynthesis.speak(u);
+  } catch(e){}
+}
+el.speak.addEventListener("click", function(){
+  var q = S.queue[S.i];
+  if (q && q.item.speak) speak(q.item.speak);
+});
+
+/* ---------- persist ---------- */
+function itemKey(it){ return it.front; }
+function saveState(){
+  store.save({
+    gi: S.gi,
+    keys: S.queue.map(function(q){ return itemKey(q.item); }),
+    modes: S.queue.map(function(q){ return q.mode; }),
+    retryFlags: S.queue.map(function(q){ return q.retry ? 1 : 0; }),
+    i: S.i, right: S.right, seen: S.seen,
+    records: S.records, missed: S.missed.map(itemKey), retry: S.retry.map(itemKey),
+    answered: S.answered, finished: S.finished
+  });
+}
+function restore(){
+  var s = store.load();
+  if (!s || !s.keys || !s.keys.length) return false;
+  var gi = GROUPS[s.gi] ? s.gi : 0;
+  var byFront = {};
+  GROUPS[gi].items.forEach(function(it){ byFront[it.front] = it; });
+  var q = [];
+  for (var k = 0; k < s.keys.length; k++){
+    var it = byFront[s.keys[k]];
+    if (it) q.push({ item: it, mode: s.modes[k] || "F", retry: !!s.retryFlags[k] });
+  }
+  if (!q.length) return false;
+  S.gi = gi; S.queue = q;
+  var idx = s.i || 0;
+  if (s.answered) idx = idx + 1;
+  S.i = Math.max(0, Math.min(idx, q.length - 1));
+  S.right = s.right || 0; S.seen = s.seen || 0;
+  S.records = s.records || [];
+  S.missed = (s.missed || []).map(function(k){ return byFront[k]; }).filter(Boolean);
+  S.retry = (s.retry || []).map(function(k){ return byFront[k]; }).filter(Boolean);
+  S.finished = !!s.finished;
+  return true;
+}
+
+/* ---------- start ---------- */
+function startGroup(gi){
+  S.gi = gi;
+  S.queue = buildQueue(gi);
+  S.i = 0; S.right = 0; S.seen = 0; S.records = []; S.missed = []; S.retry = [];
+  S.finished = false; S.answered = false;
+  el.result.hidden = true; el.stage.hidden = false; el.foot.hidden = false;
+  el.sRight.textContent = "0";
+  el.sSeen.textContent = roundSize(GROUPS[gi]);
+  el.grp.textContent = groupLabel(gi);
+  el.btnNextGroup.hidden = GROUPS.length < 2;
+  renderQuestion();
+}
+function groupLabel(gi){
+  var g = GROUPS[gi];
+  return GROUPS.length > 1 ? ("第 " + (gi + 1) + " 组｜" + (g.label || "")) : (g.label || "");
+}
+
+el.next.addEventListener("click", next);
+el.skip.addEventListener("click", skip);
+el.btnAgain.addEventListener("click", function(){ startGroup(S.gi); });
+el.btnNextGroup.addEventListener("click", function(){ startGroup((S.gi + 1) % GROUPS.length); });
+
+document.addEventListener("keydown", function(e){
+  if (S.finished) return;
+  if (e.key === "Enter" || e.key === " "){
+    e.preventDefault();
+    if (S.answered) next();
+    return;
+  }
+  var map = { "1":0, "2":1, "3":2, "4":3, "5":4, "6":5, "a":0, "b":1, "c":2, "d":3, "e":4, "f":5 };
+  var k = map[e.key.toLowerCase()];
+  if (k !== undefined && k < currentOpts.length && !S.answered){
+    e.preventDefault(); pick(k);
+  }
+});
+
+/* ---------- boot ---------- */
+el.title.textContent = D.title || "交互练习";
+document.title = D.title || "交互练习";
+if (!GROUPS.length){ el.word.textContent = "数据为空"; return; }
+if (restore()){
+  el.grp.textContent = groupLabel(S.gi);
+  el.sRight.textContent = S.right;
+  el.sSeen.textContent = roundSize(GROUPS[S.gi]);
+  el.btnNextGroup.hidden = GROUPS.length < 2;
+  if (S.finished){ finish(); } else { renderQuestion(); }
+} else {
+  startGroup(0);
+}
+
+})();
+</script>
+</body>
+</html>
